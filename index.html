@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KumbhFlow Live Tracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── CSS Variables ──────────────────────────────────────────────────────── */
+    :root {
+      --bg-void:       #07080d;
+      --bg-panel:      #0d0f18;
+      --bg-card:       #12151f;
+      --bg-input:      #181c2a;
+      --border:        #1e2235;
+      --border-lit:    #2a3050;
+
+      --accent-amber:  #f5a623;
+      --accent-saffron:#e8541a;
+      --accent-teal:   #19d4c8;
+      --accent-warn:   #ff4d4d;
+
+      --text-primary:  #e8ecf4;
+      --text-secondary:#6b7394;
+      --text-dim:      #3d4460;
+
+      --node-clear:    #19d4c8;
+      --node-moderate: #f5a623;
+      --node-congest:  #ff4d4d;
+
+      --glow-amber:    0 0 20px rgba(245,166,35,0.35);
+      --glow-teal:     0 0 20px rgba(25,212,200,0.25);
+      --glow-warn:     0 0 24px rgba(255,77,77,0.45);
+
+      --radius:        10px;
+      --font-display:  'Syne', sans-serif;
+      --font-mono:     'JetBrains Mono', monospace;
+    }
+
+    /* ── Reset & Base ───────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      overflow-x: hidden;
+    }
+
+    /* Atmospheric noise + radial gradient backdrop */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245,166,35,0.08) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 90% 100%, rgba(232,84,26,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 0% 80%, rgba(25,212,200,0.05) 0%, transparent 60%);
+    }
+
+    body::after {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      opacity: 0.4;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────────────────── */
+    .shell {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px 60px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────────── */
+    header {
+      padding: 36px 0 28px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-left { display: flex; flex-direction: column; gap: 6px; }
+
+    .logo-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(245,166,35,0.08);
+      border: 1px solid rgba(245,166,35,0.25);
+      border-radius: 99px;
+      padding: 4px 12px;
+      width: fit-content;
+    }
+
+    .logo-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      box-shadow: var(--glow-amber);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.55; transform: scale(0.75); }
+    }
+
+    .logo-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+    }
+
+    h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      background: linear-gradient(110deg, #e8ecf4 30%, #f5a623 70%, #e8541a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      letter-spacing: 0.04em;
+    }
+
+    .status-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.06em;
+      align-self: flex-start;
+      margin-top: 6px;
+    }
+
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent-teal);
+      box-shadow: var(--glow-teal);
+    }
+
+    /* ── Main content ───────────────────────────────────────────────────────── */
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 20px;
+      padding-top: 28px;
+      align-items: start;
+    }
+
+    /* ── Panel card ─────────────────────────────────────────────────────────── */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(245,166,35,0.4), transparent);
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .panel-title::before {
+      content: '';
+      display: inline-block;
+      width: 3px; height: 12px;
+      background: var(--accent-amber);
+      border-radius: 2px;
+    }
+
+    /* ── Form controls ──────────────────────────────────────────────────────── */
+    .control-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+
+    .control-group label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    select {
+      appearance: none;
+      background: var(--bg-input);
+      border: 1px solid var(--border-lit);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 10px 36px 10px 14px;
+      width: 100%;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7394' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 0 3px rgba(245,166,35,0.12);
+    }
+
+    select option { background: var(--bg-input); }
+
+    /* ── Button ─────────────────────────────────────────────────────────────── */
+    .btn-find {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px 20px;
+      border: none;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, #f5a623 0%, #e8541a 100%);
+      color: #07080d;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 16px rgba(245,166,35,0.25);
+    }
+
+    .btn-find::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .btn-find:hover  { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(245,166,35,0.4); }
+    .btn-find:active { transform: translateY(0); }
+
+    .btn-find:disabled {
+      opacity: 0.5; cursor: not-allowed;
+      transform: none; box-shadow: none;
+    }
+
+    .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+    /* Spinner */
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(7,8,13,0.3);
+      border-top-color: #07080d;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Legend ─────────────────────────────────────────────────────────────── */
+    .legend {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .legend-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+
+    .legend-items { display: flex; flex-direction: column; gap: 6px; }
+
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-swatch {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+
+    /* ── Route result panel ──────────────────────────────────────────────────── */
+    .result-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .result-panel::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(25,212,200,0.4), transparent);
+    }
+
+    /* Placeholder state */
+    .placeholder {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px; text-align: center;
+    }
+
+    .placeholder-icon {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+
+    .placeholder p {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* Error state */
+    .error-box {
+      background: rgba(255,77,77,0.06);
+      border: 1px solid rgba(255,77,77,0.25);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent-warn);
+      line-height: 1.6;
+    }
+
+    /* ── Cost summary ──────────────────────────────────────────────────────── */
+    .cost-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cost-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+    }
+
+    .cost-value {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+
+    /* 3-TIER CSS COLORS */
+    .cost-value.safe     { color: var(--accent-teal); text-shadow: var(--glow-teal); }
+    .cost-value.moderate { color: var(--accent-amber); text-shadow: var(--glow-amber); }
+    .cost-value.warning  { color: var(--accent-warn); text-shadow: var(--glow-warn); }
+
+    .cost-unit {
+      font-size: 13px;
+      font-weight: 300;
+      opacity: 0.6;
+      margin-left: 4px;
+    }
+
+    /* ── Flow diagram ───────────────────────────────────────────────────────── */
+    .flow-container { flex: 1; overflow: hidden; }
+
+    .flow-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+    }
+
+    .flow-nodes {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* Each node + connector pair */
+    .flow-step { display: flex; flex-direction: column; align-items: flex-start; }
+
+    .flow-node {
+      display: flex; align-items: center; gap: 14px;
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      position: relative;
+      animation: slideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .flow-node.first { border-color: var(--node-clear); box-shadow: 0 0 0 1px rgba(25,212,200,0.1); }
+    .flow-node.last  { border-color: var(--accent-amber); box-shadow: 0 0 0 1px rgba(245,166,35,0.1); }
+
+    .node-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .node-icon.first { background: rgba(25,212,200,0.12); }
+    .node-icon.last  { background: rgba(245,166,35,0.12); }
+    .node-icon.mid   { background: rgba(255,255,255,0.05); }
+
+    .node-info { flex: 1; min-width: 0; }
+
+    .node-name {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .node-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .node-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .node-badge.start  { background: rgba(25,212,200,0.12); color: var(--node-clear); border: 1px solid rgba(25,212,200,0.25); }
+    .node-badge.end    { background: rgba(245,166,35,0.12); color: var(--accent-amber); border: 1px solid rgba(245,166,35,0.25); }
+    .node-badge.via    { background: rgba(255,255,255,0.04); color: var(--text-dim); border: 1px solid var(--border); }
+
+    /* Connector arrow between nodes */
+    .flow-connector {
+      display: flex; align-items: center;
+      padding: 0 16px;
+      height: 32px;
+      position: relative;
+    }
+
+    .connector-line {
+      width: 2px;
+      height: 100%;
+      background: linear-gradient(180deg, var(--border-lit), var(--border-lit));
+      margin-left: 15px; /* align with node icon center */
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .connector-line::after {
+      content: '▼';
+      position: absolute;
+      bottom: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 8px;
+      color: var(--text-dim);
+    }
+
+    .connector-dist {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-left: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Hop count / meta footer ────────────────────────────────────────────── */
+    .result-meta {
+      display: flex; gap: 16px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .meta-chip {
+      display: flex; align-items: center; gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 4px 10px;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────────────────────── */
+    @media (max-width: 680px) {
+      main { grid-template-columns: 1fr; }
+      h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="header-left">
+      <div class="logo-pill">
+        <span class="logo-dot"></span>
+        <span class="logo-label">System Online</span>
+      </div>
+      <h1>KumbhFlow Live Tracker</h1>
+      <p class="subtitle">Real-time crowd routing · Ujjain Command Centre</p>
+    </div>
+    <div class="status-badge">
+      <span class="status-dot"></span>
+      ROUTING ENGINE ACTIVE
+    </div>
+  </header>
+
+  <main>
+
+    <div class="panel">
+      <div class="panel-title">Route Query</div>
+
+      <div class="control-group">
+        <label for="start-select">Origin Node</label>
+        <select id="start-select">
+          <option value="Ujjain_Junction">🚉  Ujjain Junction</option>
+          <option value="Mangalnath_Zone">⛺  Mangalnath Camps</option>
+          <option value="Dutt_Akhada">🚩  Dutt Akhada</option>
+          <option value="Ram_Ghat">🌊  Ram Ghat (Kshipra)</option>
+          <option value="Mahakal_Temple">🛕  Mahakaleshwar Temple</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="end-select">Destination Node</label>
+        <select id="end-select">
+          <option value="Mahakal_Temple">🛕  Mahakaleshwar Temple</option>
+          <option value="Ujjain_Junction">🚉  Ujjain Junction</option>
+          <option value="Mangalnath_Zone">⛺  Mangalnath Camps</option>
+          <option value="Dutt_Akhada">🚩  Dutt Akhada</option>
+          <option value="Ram_Ghat">🌊  Ram Ghat (Kshipra)</option>
+        </select>
+      </div>
+
+      <button class="btn-find" id="find-btn" onclick="findRoute()">
+        <span class="btn-inner">
+          <span class="spinner" id="spinner"></span>
+          <span id="btn-text">Find Safe Route</span>
+        </span>
+      </button>
+
+      <div class="legend">
+        <p class="legend-title">Congestion Key</p>
+        <div class="legend-items">
+          <div class="legend-item">
+            <span class="legend-swatch" style="background:var(--node-clear)"></span>
+            Score &lt; 40 — Clear (1.0× multiplier)
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch" style="background:var(--node-moderate)"></span>
+            Score 40–75 — Moderate (3.0×)
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch" style="background:var(--node-congest)"></span>
+            Score &gt; 75 — Congested (10.0×)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-panel" id="result-panel">
+      <div class="panel-title">Safest Path</div>
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-icon">🗺️</div>
+        <p>Select origin &amp; destination<br>then click <strong>Find Safe Route</strong></p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  /* ── Node display config ─────────────────────────────────────────────── */
+  const NODE_META = {
+    Ujjain_Junction: { icon: '🚉', label: 'Ujjain Junction', desc: 'Main railway transit' },
+    Mangalnath_Zone: { icon: '⛺',  label: 'Mangalnath Camps', desc: 'Northern pilgrim zone' },
+    Dutt_Akhada:     { icon: '🚩',  label: 'Dutt Akhada',      desc: 'Sadhu & Akhada zone' },
+    Ram_Ghat:        { icon: '🌊', label: 'Ram Ghat',         desc: 'Kshipra River bathing' },
+    Mahakal_Temple:  { icon: '🛕',  label: 'Mahakal Temple',   desc: 'Jyotirlinga shrine' },
+  };
+
+  /* ── Fetch route from backend ────────────────────────────────────────── */
+  async function findRoute() {
+    const start  = document.getElementById('start-select').value;
+    const end    = document.getElementById('end-select').value;
+    const btn    = document.getElementById('find-btn');
+    const spinner = document.getElementById('spinner');
+    const btnText = document.getElementById('btn-text');
+
+    // Same-node guard
+    if (start === end) {
+      renderError('Origin and destination must be different nodes.');
+      return;
+    }
+
+    // Loading state
+    btn.disabled = true;
+    spinner.style.display = 'block';
+    btnText.textContent = 'Calculating…';
+
+    try {
+      const res = await fetch(
+        `/route?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, 
+        {
+          headers: {
+            "ngrok-skip-browser-warning": "true"
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || `Server returned ${res.status}`);
+      }
+
+      const data = await res.json();
+      renderResult(data, start, end);
+
+    } catch (err) {
+      // Network failure or server error
+      const msg = err.message.includes('Failed to fetch')
+        ? 'Cannot reach the routing server. Make sure server.js is running.'
+        : err.message;
+      renderError(msg);
+    } finally {
+      btn.disabled = false;
+      spinner.style.display = 'none';
+      btnText.textContent = 'Find Safe Route';
+    }
+  }
+
+  /* ── Render error state ──────────────────────────────────────────────── */
+  function renderError(message) {
+    const panel = document.getElementById('result-panel');
+    // Keep the panel title, replace body
+    panel.innerHTML = `
+      <div class="panel-title">Safest Path</div>
+      <div class="error-box">⚠ ${message.replace(/\n/g, '<br>')}</div>
+    `;
+  }
+
+  /* ── Render successful route ─────────────────────────────────────────── */
+  function renderResult(data, start, end) {
+    const { path, total_cost } = data;
+    const hopCount = path.length - 1;
+    const panel    = document.getElementById('result-panel');
+
+    // ── 3-TIER LOGIC (Explicit for clarity) ──────────────────────────────
+    let costLevel;
+    let statusText;
+
+    if (total_cost <= 200) {
+        // GREEN (Clear)
+        costLevel = 'safe';
+        statusText = '✓ Clear Route';
+    } else if (total_cost > 200 && total_cost <= 500) {
+        // YELLOW (Moderate)
+        costLevel = 'moderate';
+        statusText = '⚠ Moderate Traffic';
+    } else {
+        // RED (Congested)
+        costLevel = 'warning';
+        statusText = '🛑 High Cost Detour';
+    }
+    // ─────────────────────────────────────────────────────────────────────
+
+    /* Build flow-node HTML for each node in the path */
+    let flowHTML = '';
+    path.forEach((nodeId, idx) => {
+      const meta    = NODE_META[nodeId] || { icon: '📍', label: nodeId, desc: 'Festival zone' };
+      const isFirst = idx === 0;
+      const isLast  = idx === path.length - 1;
+      const posClass = isFirst ? 'first' : isLast ? 'last' : 'mid';
+      const badgeLabel = isFirst ? 'START' : isLast ? 'END' : `HOP ${idx}`;
+      const badgeClass = isFirst ? 'start' : isLast ? 'end' : 'via';
+      const delay = idx * 80; // stagger animation
+
+      flowHTML += `
+        <div class="flow-step">
+          <div class="flow-node ${posClass}" style="animation-delay:${delay}ms">
+            <div class="node-icon ${posClass}">${meta.icon}</div>
+            <div class="node-info">
+              <div class="node-name">${meta.label}</div>
+              <div class="node-meta">${meta.desc}</div>
+            </div>
+            <span class="node-badge ${badgeClass}">${badgeLabel}</span>
+          </div>
+          ${!isLast ? `
+          <div class="flow-connector">
+            <div class="connector-line"></div>
+            <span class="connector-dist">next stop</span>
+          </div>` : ''}
+        </div>`;
+    });
+
+    // Determine inline styles for the meta chip based on the status
+    let metaChipStyle = '';
+    if (costLevel === 'safe') {
+      metaChipStyle = 'color: var(--accent-teal); border-color: rgba(25,212,200,0.25)';
+    } else if (costLevel === 'moderate') {
+      metaChipStyle = 'color: var(--accent-amber); border-color: rgba(245,166,35,0.25)';
+    } else {
+      metaChipStyle = 'color: var(--accent-warn); border-color: rgba(255,77,77,0.25)';
+    }
+
+    panel.innerHTML = `
+      <div class="panel-title">Safest Path</div>
+
+      <div class="cost-row">
+        <span class="cost-label">Route Cost</span>
+        <span class="cost-value ${costLevel}">
+          ${total_cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+          <span class="cost-unit">units</span>
+        </span>
+      </div>
+
+      <div class="flow-container">
+        <div class="flow-label">${path.length} nodes · ${hopCount} hop${hopCount !== 1 ? 's' : ''}</div>
+        <div class="flow-nodes">${flowHTML}</div>
+      </div>
+
+      <div class="result-meta">
+        <span class="meta-chip">🛣 ${path.length} Nodes</span>
+        <span class="meta-chip">⚡ ${hopCount} Hop${hopCount !== 1 ? 's' : ''}</span>
+        <span class="meta-chip" style="${metaChipStyle}">
+          ${statusText}
+        </span>
+      </div>
+    `;
+  }
+
+  /* ── Allow Enter key to trigger search ──────────────────────────────── */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') findRoute();
+  });
+</script>
+</body>
+</html>
